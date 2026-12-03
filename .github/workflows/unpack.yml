@@ -1,36 +1,37 @@
-name: unpack-zip
+name: android-build
 
 on:
   push:
     paths:
-      - "nova-tv.zip"
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  unpack:
+  build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android/nova-tv
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unpack and commit
-        run: |
-          if [ ! -f nova-tv.zip ]; then
-            echo "لا يوجد nova-tv.zip، لا شيء لفعله"
-            exit 0
-          fi
-          rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked
-          unzip -q nova-tv.zip -d /tmp/unpacked
-          cp -a /tmp/unpacked/. .
-          rm -f nova-tv.zip
-          git config user.name "unpack-bot"
-          git config user.email "unpack-bot@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "لا توجد تغييرات"
-          else
-            git commit -m "Unpack project zip"
-            git push origin HEAD:"${GITHUB_REF_NAME}"
-          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-tv-debug
+          path: android/nova-tv/app/build/outputs/apk/debug/*.apk
