@@ -1,0 +1,36 @@
+name: unpack-zip
+
+on:
+  push:
+    paths:
+      - "nova-tv.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack and commit
+        run: |
+          if [ ! -f nova-tv.zip ]; then
+            echo "لا يوجد nova-tv.zip، لا شيء لفعله"
+            exit 0
+          fi
+          rm -rf /tmp/unpacked && mkdir -p /tmp/unpacked
+          unzip -q nova-tv.zip -d /tmp/unpacked
+          cp -a /tmp/unpacked/. .
+          rm -f nova-tv.zip
+          git config user.name "unpack-bot"
+          git config user.email "unpack-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "لا توجد تغييرات"
+          else
+            git commit -m "Unpack project zip"
+            git push origin HEAD:"${GITHUB_REF_NAME}"
+          fi
